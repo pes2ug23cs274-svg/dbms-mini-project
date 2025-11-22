@@ -1,0 +1,502 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Leave Management System</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    /* Styling kept to match your requested look */
+    .top-blue { background: #0d6efd; color: #fff; padding: 12px 18px; }
+    .hero { text-align:center; padding: 36px 0; margin-bottom: 24px; }
+    .card-portal { border-radius: 6px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    .student-card .card-header { background:#0d6efd; color:#fff; }
+    .faculty-card .card-header { background:#ffc107; color:#000; }
+    .nav-back { color:#fff; text-decoration:none; font-weight:500 }
+    .hidden { display:none !important; }
+    .topbar-right { float:right; color: #fff; }
+    .apply-container { max-width: 1100px; margin: 24px auto; }
+  </style>
+</head>
+<body>
+  <!-- top bar -->
+  <div class="top-blue rounded p-3 mb-4">
+    <span style="font-weight:600">🎓&nbsp;&nbsp;Leave Management System</span>
+    <div class="topbar-right" id="topbarRight">
+      <span id="sessionInfo"></span>
+      <button id="btnLogoutTop" class="btn btn-outline-light btn-sm ms-2 d-none">Logout</button>
+    </div>
+  </div>
+
+  <!-- HOME view -->
+  <div id="homeView" class="container">
+    <div class="hero">
+      <h1 class="display-6">Welcome to Leave Management System</h1>
+    </div>
+
+    <div class="row">
+      <div class="col-md-7">
+        <div class="card card-portal student-card mb-3">
+          <div class="card-header">Student Portal</div>
+          <div class="card-body">
+            <p>Apply for leave or view status.</p>
+            <button id="btnOpenApply" class="btn btn-primary">Apply Leave</button>
+            <button id="btnOpenViewStatus" class="btn btn-outline-primary ms-2">View Status</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-5">
+        <div class="card card-portal faculty-card mb-3">
+          <div class="card-header">Faculty Portal</div>
+          <div class="card-body">
+            <p>Faculty can manage and approve applications.</p>
+            <button id="btnFacultyManage" class="btn btn-warning">Manage Applications</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Back bar -->
+  <div id="backBar" class="hidden" style="background:#0d6efd;padding:10px 20px;color:#fff;">
+    <a href="#" id="goHome" class="nav-back">← Back to Home</a>
+  </div>
+
+  <!-- Apply view -->
+  <div id="applyView" class="hidden">
+    <div class="apply-container bg-white p-4">
+      <h2 class="mb-4">Apply for Leave</h2>
+      <form id="applyForm" class="row g-3">
+        <div class="col-md-6">
+          <label class="form-label">Student ID *</label>
+          <input id="applyStudentId" class="form-control" readonly />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Faculty ID *</label>
+          <input id="applyFacultyId" class="form-control" required />
+        </div>
+        <div class="col-12">
+          <label class="form-label">Leave Type *</label>
+          <select id="leaveTypeSelect" class="form-select" required>
+            <option>Loading...</option>
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">Start Date *</label>
+          <input id="startDate" type="date" class="form-control" required />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label">End Date *</label>
+          <input id="endDate" type="date" class="form-control" required />
+        </div>
+        <div class="col-12">
+          <label class="form-label">Reason *</label>
+          <textarea id="reason" class="form-control" rows="4" required></textarea>
+        </div>
+        <div class="col-12">
+          <button id="btnSubmit" class="btn btn-primary">Submit Application</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- View Status -->
+  <div id="viewStatus" class="hidden container mt-4">
+    <div class="card p-3 mb-3">
+      <h4>Student Status</h4>
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <input id="statusStudentId" class="form-control" placeholder="Student ID (auto-filled if logged in)" readonly />
+        </div>
+        <div class="col-md-2">
+          <button id="btnLoadStudent" class="btn btn-primary">Load</button>
+        </div>
+      </div>
+      <div id="studentDetails" class="mb-3"></div>
+      <div id="studentLeaves"></div>
+    </div>
+  </div>
+
+  <!-- Faculty view -->
+  <div id="facultyView" class="hidden container mt-4">
+    <div class="card p-3 mb-3">
+      <h4>Faculty Dashboard</h4>
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <input id="facultyIdInput" class="form-control" placeholder="Faculty ID (auto-filled if logged in)" readonly />
+        </div>
+        <div class="col-md-8">
+          <button id="btnLoadFaculty" class="btn btn-warning">Load Applications & Details</button>
+        </div>
+      </div>
+      <div id="facultyDetails" class="mb-3"></div>
+      <div id="facultyArea"></div>
+    </div>
+  </div>
+
+<script>
+/* Helpers that accept id string or element */
+const $ = id => document.getElementById(id);
+const _get = el => {
+  if (!el) return null;
+  if (typeof el === 'string') return document.getElementById(el);
+  return el;
+};
+const hide = el => { const e=_get(el); if(e) e.classList.add('hidden'); };
+const show = el => { const e=_get(el); if(e) e.classList.remove('hidden'); };
+
+/* Topbar controls */
+const topbar = $('topbarRight');
+const sessionInfo = $('sessionInfo');
+const logoutBtn = $('btnLogoutTop');
+
+/* Insert login buttons */
+const loginStudentBtn = document.createElement('button');
+loginStudentBtn.className = 'btn btn-outline-light btn-sm ms-2';
+loginStudentBtn.innerText = 'Login Student';
+loginStudentBtn.onclick = () => loginPrompt('Student');
+topbar.insertBefore(loginStudentBtn, sessionInfo);
+
+const loginFacultyBtn = document.createElement('button');
+loginFacultyBtn.className = 'btn btn-outline-light btn-sm ms-2';
+loginFacultyBtn.innerText = 'Login Faculty';
+loginFacultyBtn.onclick = () => loginPrompt('Faculty');
+topbar.insertBefore(loginFacultyBtn, sessionInfo);
+
+/* Logout clears UI and session */
+logoutBtn.addEventListener('click', async () => {
+  await fetch('/api/logout', { method:'POST', credentials:'include' });
+  // clear UI entirely and show only home
+  hide('applyView'); hide('viewStatus'); hide('facultyView'); hide('backBar');
+  show('homeView');
+  if ($('studentDetails')) $('studentDetails').innerHTML = '';
+  if ($('studentLeaves')) $('studentLeaves').innerHTML = '';
+  if ($('facultyDetails')) $('facultyDetails').innerHTML = '';
+  if ($('facultyArea')) $('facultyArea').innerHTML = '';
+  if ($('applyStudentId')) $('applyStudentId').value = '';
+  if ($('statusStudentId')) $('statusStudentId').value = '';
+  if ($('facultyIdInput')) $('facultyIdInput').value = '';
+  await refreshSession();
+});
+
+/* Navigation gating (home retains look but actions gated) */
+$('btnOpenApply').addEventListener('click', async () => {
+  const s = await getSession();
+  if (!s.ok || !s.user) {
+    if (confirm('You must log in as Student to Apply. Login now?')) loginPrompt('Student');
+    return;
+  }
+  if (s.user.role !== 'Student') {
+    if (confirm('You are logged in as Faculty. Log out and login as Student?')) {
+      await fetch('/api/logout', { method:'POST', credentials:'include' });
+      loginPrompt('Student');
+    }
+    return;
+  }
+  hide('homeView');
+  show('backBar'); show('applyView'); hide('viewStatus'); hide('facultyView');
+  $('applyStudentId').value = s.user.id;
+  window.scrollTo(0,0);
+});
+
+$('btnOpenViewStatus').addEventListener('click', async () => {
+  const s = await getSession();
+  if (!s.ok || !s.user) {
+    if (confirm('You must log in as Student to View Status. Login now?')) loginPrompt('Student');
+    return;
+  }
+  if (s.user.role !== 'Student') {
+    if (confirm('You are logged in as Faculty. Log out and login as Student?')) {
+      await fetch('/api/logout', { method:'POST', credentials:'include' });
+      loginPrompt('Student');
+    }
+    return;
+  }
+  hide('homeView');
+  show('backBar'); show('viewStatus'); hide('applyView'); hide('facultyView');
+  $('statusStudentId').value = s.user.id;
+  window.scrollTo(0,0);
+});
+
+$('btnFacultyManage').addEventListener('click', async () => {
+  const s = await getSession();
+  if (!s.ok || !s.user) {
+    if (confirm('You must log in as Faculty to manage applications. Login now?')) loginPrompt('Faculty');
+    return;
+  }
+  if (s.user.role !== 'Faculty') {
+    if (confirm('You are logged in as Student. Log out and login as Faculty?')) {
+      await fetch('/api/logout', { method:'POST', credentials:'include' });
+      loginPrompt('Faculty');
+    }
+    return;
+  }
+  hide('homeView');
+  show('backBar'); show('facultyView'); hide('applyView'); hide('viewStatus');
+  $('facultyIdInput').value = s.user.id;
+  window.scrollTo(0,0);
+});
+
+/* Back to home */
+$('goHome').addEventListener('click', e => {
+  e.preventDefault();
+  hide('backBar'); hide('applyView'); hide('viewStatus'); hide('facultyView');
+  show('homeView');
+  window.scrollTo(0,0);
+});
+
+/* Session helpers */
+async function getSession(){
+  try{
+    const r = await fetch('/api/session', { credentials:'include' });
+    return await r.json();
+  }catch(e){ return { ok:false }; }
+}
+
+async function refreshSession(){
+  const s = await getSession();
+  if (s.ok && s.user) {
+    sessionInfo.innerText = `${s.user.role} (${s.user.id}) ${s.user.name || ''}`;
+    logoutBtn.classList.remove('d-none');
+    loginStudentBtn.disabled = true;
+    loginFacultyBtn.disabled = true;
+    if (s.user.role === 'Student') {
+      $('applyStudentId').value = s.user.id;
+      $('statusStudentId').value = s.user.id;
+    } else {
+      $('applyStudentId').value = '';
+      $('statusStudentId').value = '';
+    }
+    if (s.user.role === 'Faculty') $('facultyIdInput').value = s.user.id;
+    else $('facultyIdInput').value = '';
+  } else {
+    sessionInfo.innerText = '';
+    logoutBtn.classList.add('d-none');
+    loginStudentBtn.disabled = false;
+    loginFacultyBtn.disabled = false;
+    if ($('applyStudentId')) $('applyStudentId').value = '';
+    if ($('statusStudentId')) $('statusStudentId').value = '';
+    if ($('facultyIdInput')) $('facultyIdInput').value = '';
+  }
+  // ensure after session refresh only home view is visible (prevents stale pages)
+  hide('applyView'); hide('viewStatus'); hide('facultyView'); hide('backBar'); show('homeView');
+}
+
+/* Small login prompt */
+function loginPrompt(role) {
+  const id = prompt(`Enter ${role} ID to login (1..5):`);
+  if (!id) return;
+  fetch('/api/login', { method:'POST', headers:{'Content-Type':'application/json'}, credentials:'include', body: JSON.stringify({ role, id }) })
+    .then(r => r.json())
+    .then(async j => {
+      if (!j.ok) return alert(j.msg || 'Login failed');
+      await refreshSession();
+      hide('applyView'); hide('viewStatus'); hide('facultyView'); hide('backBar');
+      show('homeView');
+      alert('Logged in');
+    }).catch(e => { console.error(e); alert('Server error'); });
+}
+
+/* Load leave types for dropdown */
+async function loadLeaveTypes() {
+  try {
+    const r = await fetch('/api/leave-types', { credentials:'include' });
+    const j = await r.json();
+    const sel = $('leaveTypeSelect');
+    sel.innerHTML = '<option value="">-- select --</option>';
+    j.data.forEach(row => {
+      const opt = document.createElement('option');
+      opt.value = row.leave_type_id;
+      opt.text = row.type_name + (row.max_days ? ' ('+row.max_days+' days)' : '');
+      sel.appendChild(opt);
+    });
+  } catch (err) {
+    console.error(err);
+    if ($('leaveTypeSelect')) $('leaveTypeSelect').innerHTML = '<option>Error loading</option>';
+  }
+}
+loadLeaveTypes();
+
+/* Apply submit (Student only) */
+$('applyForm').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const sess = await getSession();
+  if (!sess.ok || !sess.user || sess.user.role !== 'Student') return alert('Login as Student required');
+  const student_id = $('applyStudentId').value.trim();
+  const faculty_id = $('applyFacultyId').value.trim();
+  const leave_type_id = $('leaveTypeSelect').value;
+  const start_date = $('startDate').value;
+  const end_date = $('endDate').value;
+  const reason = $('reason').value.trim();
+  if (!student_id || !faculty_id || !leave_type_id || !start_date || !end_date || !reason) return alert('Fill all fields');
+
+  // date checks client-side
+  const today = new Date(); today.setHours(0,0,0,0);
+  const sd = new Date(start_date); sd.setHours(0,0,0,0);
+  const ed = new Date(end_date); ed.setHours(0,0,0,0);
+  if (sd < today) return alert('Start date cannot be before today');
+  if (ed < sd) return alert('End date cannot be before start date');
+
+  try {
+    const r = await fetch('/api/apply', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      credentials: 'include',
+      body: JSON.stringify({ student_id, faculty_id, leave_type_id, start_date, end_date, reason })
+    });
+    const j = await r.json();
+    if (!r.ok) return alert(j.msg || 'Apply failed');
+    alert('Application submitted');
+    $('leaveTypeSelect').value = ''; $('startDate').value=''; $('endDate').value=''; $('reason').value='';
+  } catch (err) {
+    console.error(err);
+    alert('Server error while applying');
+  }
+});
+
+/* View Status: load student details + leaves (sorted desc), include faculty_id */
+$('btnLoadStudent').addEventListener('click', async () => {
+  const s = await getSession();
+  if (!s.ok || !s.user || s.user.role !== 'Student') return alert('Login as Student required');
+  const sid = s.user.id;
+  try {
+    const r1 = await fetch(`/api/student/${sid}`, { credentials:'include' });
+    if (!r1.ok) { const jj = await r1.json().catch(()=>({msg:'Student not found'})); return alert(jj.msg || 'Student not found'); }
+    const j1 = await r1.json();
+    const det = j1.data;
+    $('studentDetails').innerHTML = `<div><strong>${det.student_id}</strong></div>
+      <div><strong>${det.name}</strong></div>
+      <div>Email: ${det.email || '-'}</div>
+      <div>Year: ${det.year || '-'}</div>
+      <div>Dept ID: ${det.dept_id || '-'} | Dept Name: ${det.dept_name || '-'}</div>`;
+
+    const r2 = await fetch(`/api/student/leaves?student_id=${sid}`, { credentials:'include' });
+    if (!r2.ok) { $('studentLeaves').innerHTML = '<div class="alert alert-info">No leaves or server error</div>'; return; }
+    const j2 = await r2.json();
+    if (!j2.ok || !j2.data || j2.data.length === 0) { $('studentLeaves').innerHTML = '<div class="alert alert-info">No leave applications</div>'; return; }
+
+    // sort by leave_id desc
+    const rows = j2.data.slice().sort((a,b) => Number(b.leave_id) - Number(a.leave_id));
+    let html = '<table class="table table-sm"><thead><tr><th>ID</th><th>Status</th><th>From</th><th>To</th><th>Days</th><th>Reason</th><th>Faculty ID</th></tr></thead><tbody>';
+    rows.forEach(r => {
+      html += `<tr><td>${r.leave_id}</td><td>${r.status}</td><td>${r.start_date}</td><td>${r.end_date}</td><td>${r.days}</td><td>${r.reason || ''}</td><td>${r.faculty_id || ''}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    $('studentLeaves').innerHTML = html;
+  } catch (err) {
+    console.error(err);
+    alert('Server error while loading student details');
+  }
+});
+
+/* Faculty: load own details and assigned leaves only; include Reason column */
+$('btnLoadFaculty').addEventListener('click', async () => {
+  const s = await getSession();
+  if (!s.ok || !s.user || s.user.role !== 'Faculty') return alert('Login as Faculty required');
+  const fid = s.user.id;
+  try {
+    // faculty details
+    const r1 = await fetch(`/api/faculty/${fid}`, { credentials:'include' });
+    if (!r1.ok) { const jj = await r1.json().catch(()=>({msg:'Faculty not found'})); return alert(jj.msg || 'Faculty not found'); }
+    const j1 = await r1.json();
+    const det = j1.data;
+    $('facultyDetails').innerHTML = `<div><strong>${det.faculty_id}</strong></div>
+      <div><strong>${det.name}</strong></div>
+      <div>Email: ${det.email || '-'}</div>
+      <div>Designation: ${det.designation || '-'}</div>
+      <div>Dept ID: ${det.dept_id || '-'} | Dept Name: ${det.dept_name || '-'}</div>`;
+
+    // leaves assigned to this faculty
+    const r2 = await fetch('/api/faculty/leaves', { credentials:'include' });
+    if (!r2.ok) { $('facultyArea').innerHTML = '<div class="alert alert-info">No applications or server error</div>'; return; }
+    const j2 = await r2.json();
+    if (!j2.ok || !j2.data || j2.data.length === 0) { $('facultyArea').innerHTML = '<div class="alert alert-info">No applications</div>'; return; }
+
+    // client-side safety: filter rows to those actually assigned to this faculty
+    const filtered = j2.data.filter(r => Number(r.faculty_id) === Number(fid));
+    const rows = filtered.slice().sort((a,b) => Number(b.leave_id) - Number(a.leave_id));
+
+    let html = '<table class="table"><thead><tr><th>ID</th><th>Student</th><th>Type</th><th>From</th><th>To</th><th>Days</th><th>Status</th><th>Reason</th><th>Actions</th></tr></thead><tbody>';
+    rows.forEach(r => {
+      html += `<tr data-leave="${r.leave_id}">
+        <td>${r.leave_id}</td>
+        <td>${r.student_name || r.student_id}</td>
+        <td>${r.leave_type || ''}</td>
+        <td>${r.start_date}</td>
+        <td>${r.end_date}</td>
+        <td>${r.days}</td>
+        <td class="status-cell">${r.status}</td>
+        <td>${r.reason || ''}</td>
+        <td class="actions-cell">`;
+      if ((r.status || '').toLowerCase() === 'pending') {
+        html += `<button class="btn btn-sm btn-success me-1" onclick="processLeave(${r.leave_id},'Approve')">Approve</button>
+                 <button class="btn btn-sm btn-danger" onclick="processLeave(${r.leave_id},'Reject')">Reject</button>`;
+      } else {
+        html += `<span class="text-muted">${r.status}</span>`;
+      }
+      html += `</td></tr>`;
+    });
+    html += '</tbody></table>';
+    $('facultyArea').innerHTML = html;
+  } catch (err) {
+    console.error(err);
+    $('facultyArea').innerHTML = '<div class="alert alert-danger">Server error</div>';
+  }
+});
+
+/* Optimistic processLeave: immediate UI update, rollback on error */
+window.processLeave = async (leave_id, action) => {
+  if (!confirm(`Are you sure you want to ${action} leave ${leave_id}?`)) return;
+
+  // find row
+  const row = document.querySelector(`tr[data-leave="${leave_id}"]`);
+  const statusCell = row ? row.querySelector('.status-cell') : null;
+  const actionsCell = row ? row.querySelector('.actions-cell') : null;
+  const prevStatus = statusCell ? statusCell.innerText : '';
+  const prevActionsHtml = actionsCell ? actionsCell.innerHTML : '';
+
+  // optimistic update
+  if (statusCell) statusCell.innerText = action === 'Approve' ? 'Approved' : 'Rejected';
+  if (actionsCell) actionsCell.innerHTML = `<span class="text-muted">Processed</span>`;
+
+  // disable other action buttons while request in-flight
+  const otherBtns = document.querySelectorAll('.actions-cell button');
+  otherBtns.forEach(b => b.disabled = true);
+
+  try {
+    const resp = await fetch('/api/process', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      credentials:'include',
+      body: JSON.stringify({ leave_id, action })
+    });
+    const j = await resp.json();
+    if (!resp.ok) {
+      // rollback
+      if (statusCell) statusCell.innerText = prevStatus;
+      if (actionsCell) actionsCell.innerHTML = prevActionsHtml;
+      otherBtns.forEach(b => b.disabled = false);
+      return alert(j.msg || 'Process failed');
+    }
+    // success: refresh faculty list shortly (keeps UI snappy)
+    setTimeout(() => { $('btnLoadFaculty').click(); }, 250);
+    return alert('Processed: ' + (j.msg || 'OK'));
+  } catch (err) {
+    console.error(err);
+    if (statusCell) statusCell.innerText = prevStatus;
+    if (actionsCell) actionsCell.innerHTML = prevActionsHtml;
+    otherBtns.forEach(b => b.disabled = false);
+    return alert('Server error while processing');
+  }
+};
+
+/* Initialize: refresh session and populate leave types */
+(async () => {
+  await refreshSession();
+  // populate leave types (ensures dropdown ready)
+  try { await loadLeaveTypes(); } catch(e){ /* already handled */ }
+})();
+</script>
+</body>
+</html>
